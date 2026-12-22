@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cold Call Prompter</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d6b52">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Call Prompter">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1c1c1a;--mut:#6b6a64;--ac:#1d6b52;--acbg:#e3f1ec;--bd:#dcdad2;--wn:#a35a00;--wnbg:#fbeedb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161715;--card:#222320;--tx:#ecebe5;--mut:#9b9a92;--ac:#5fc9a2;--acbg:#1d3a30;--bd:#383934;--wn:#f0b25c;--wnbg:#3a2d17}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:110px}
+.w{max-width:720px;margin:0 auto;padding:12px}
+h1{font-size:18px;margin:4px 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:4px;font-weight:600}
+.say{font-size:19px;line-height:1.45;white-space:pre-wrap}
+.alt{margin-top:10px;font-size:15px;color:var(--mut);white-space:pre-wrap}
+.why{background:var(--acbg);border-radius:8px;padding:8px 10px;font-size:14px;margin-top:12px}
+.why b{color:var(--ac)}
+.btn{display:block;width:100%;text-align:left;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin-bottom:8px;font:inherit;cursor:pointer}
+.btn:hover,.btn:active{border-color:var(--ac);background:var(--acbg)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.tool{display:flex;gap:8px;margin-bottom:10px}.tool button{flex:1;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;cursor:pointer}
+.ph{background:var(--wnbg);color:var(--wn);border-radius:4px;padding:0 4px;font-weight:600}
+.crumbs{font-size:12px;color:var(--mut);margin:0 0 8px}
+details summary{cursor:pointer;font-weight:600}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.g label{font-size:12px;color:var(--mut)}.g input,textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;font-size:16px}
+textarea{min-height:70px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:720px;margin:0 auto}.bar .row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.chip{white-space:nowrap}
+.end{border-left:4px solid var(--ac)}
+</style></head><body><div class="w">
+<h1>Cold Call Prompter</h1>
+<div class="crumbs"><b>Goal:</b> a confirmed day, time and place. Ask for the meeting in the first 30 seconds.</div>
+<details class="card"><summary>Your details (fills the scripts)</summary>
+<div class="g" id="fields"></div></details>
+<div class="card" style="padding:10px"><div class="lbl">Their name (type it once you learn it)</div><input id="pnq" placeholder="Leave blank if you don’t know it yet" style="width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit"></div>
+<div class="tool"><button onclick="back()">← Back</button><button onclick="go('start',true)">⟲ New call</button></div>
+<div class="crumbs" id="crumbs"></div>
+<div id="main"></div>
+<div class="card"><div class="lbl">Call notes</div><textarea id="notes" placeholder="Name, pain points, next step, callback time…"></textarea></div>
+</div>
+<div class="bar"><div class="in"><div class="lbl">Objection quick-jump</div><div class="row" id="obar"></div></div></div>
+<script>
+const F=[["pn","Prospect name","Sam"],["me","Your name","Alex"],["co","Your company","OUTsurance"],["out","What you help with (outcome)","get cover tailor-made to how their business actually runs"],["pain","Typical problem","cover that doesn’t fit how the business actually runs, or gaps they haven’t spotted"],["proof","Quick proof / client example","a real client example, e.g. a nearby business"],["area","Topic/area they own","business insurance"],["d1","Meeting option 1 (soonest slot)","tomorrow morning"],["d2","Meeting option 2","later this week"],["ph","Your phone number","your number"]];
+const V={};
+const fe=document.getElementById("fields");
+F.filter(f=>f[0]!="pn").forEach(([k,l])=>{const d=document.createElement("div");d.innerHTML=`<label>${l}</label><input data-k="${k}">`;fe.appendChild(d);d.querySelector("input").oninput=e=>{V[k]=e.target.value;render(1)}});
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const NP="whoever looks after the company’s insurance";
+const fill=s=>{s=esc(s);if(!V.pn){s=s.replace(/Hi \{pn\}, /g,"Hi, ").replace(/Thanks \{pn\}, /g,"Thanks, ").replace(/“\{pn\}, /g,"“").replace(/back: \{pn\}, /g,"back: ").replace(/\{pn\}’s/g,"their").replace(/\{pn\}/g,NP)}return s.replace(/\{(\w+)\}/g,(m,k)=>{const f=F.find(x=>x[0]==k);return V[k]?V[k]:`<span class="ph">[${f?f[2]:k}]</span>`})};
+const N={
+start:["Who has picked up?","Choose the person you’re speaking to. Smile, slow down, speak low and warm.","Tone (Jeb Blount, Fanatical Prospecting): sound calm, upbeat and unhurried. Rushed callers sound like salespeople.",[["Receptionist / front desk","rec_open"],["PA / executive assistant (gatekeeper)","pa_open"],["Decision-maker (CEO, MD, finance lead)","dm_open"],["Other employee / not the decision-maker","inf_open"],["Voicemail","vm"]]],
+
+rec_open:["Receptionist: ask for help","“Hi, {me} here. Could you help me? I’m trying to reach whoever looks after {area}. Who would that be?”","Asking for help, not for a transfer (Blount; Ben Franklin effect). Don’t pitch. Sound like an insider who has a routine question.",[["Gives a name (type it in the box above)","rec_name"],["“What’s it regarding?”","rec_regard"],["“Send an email / info@”","rec_email"],["“They’re not in / busy”","rec_notin"],["“We don’t take sales calls”","rec_policy"],["Puts you straight through","dm_open"]]],
+rec_name:["Got the name","“Brilliant, thank you. What’s your name? Is {pn} in today? I’d be grateful if you could put me through.”","Use their name and thank them. Rapport with gatekeepers makes them allies (Cialdini: liking, reciprocity).",[["Puts you through","dm_open"],["Not in / busy","rec_notin"],["“What’s it regarding?”","rec_regard"]]],
+rec_regard:["“What’s it regarding?”","“It’s about the company’s business insurance. I’m with {co}, and I’d like to see whether we can help {pn} {out}. I’d rather ask {pn} directly. Could you pop me through?”","Be brief, specific and confident. Vague or evasive answers trigger blocks (Blount: ‘Be truthful, concise, and confident’).",[["Puts you through","dm_open"],["Still blocks","pa_block"]]],
+rec_email:["“Send an email”","“Happy to. Honestly, though, an email with no context gets lost. What’s the best time to catch {pn} live? And I’ll be sure to mention that you helped me, what’s your name?”","Redirect without arguing. Never accept ‘send info’ as the outcome; convert it into a better call time (Blount; Konrath).",[["Gives callback time","end_callback"],["Won’t help","pa_block"]]],
+rec_notin:["Not in / busy","“No problem. When’s the best time to catch {pn}? Is early morning or late afternoon better? And what’s your name so I can say you pointed me?”","Specific either/or time question (alternative-choice). Gets a real callback window. Call at that time and reference the helper.",[["Gets time & helper’s name","end_callback"]]],
+rec_policy:["“We don’t take sales calls”","“Totally understand, and I’m not here to waste anyone’s time. I’d only like a short introduction to see if there’s a fit. Who would decide that?”","Label and empathise (Voss), then ask a question that moves the focus to a person, not a policy.",[["Gives name","rec_name"],["Firm refusal","end_callback"]]],
+
+pa_open:["PA / assistant: treat as an ally","“Good morning, {me} from {co}, calling for {pn}. Is {pn} available?”","Assume the call is expected: confident, short, calm tone (Blount). Assistants are protective. Respect and rapport open doors.",[["“What’s it about?”","pa_regard"],["“They’re in a meeting”","rec_notin"],["“Send an email”","rec_email"],["“Not interested / no sales calls”","pa_block"],["“I handle {pn}’s diary / can I help?”","pa_book"],["Puts you through","dm_open"],["“I’ll take a message”","pa_msg"]]],
+pa_regard:["“What is it about?”","“It’s regarding the company’s business insurance. I’d like 15 minutes in person with {pn} to take a holistic look at their business cover. What does their diary look like?”","Give a one-line outcome, not features, and move to the diary. Treat the PA as the person who books it (Weinberg: focus on the meeting).",[["Shares diary","close_propose"],["Puts you through","dm_open"],["Still blocks","pa_block"]]],
+pa_block:["Gatekeeper still blocking","“I understand, and I appreciate you protecting {pn}’s time. What would {pn} need to see to feel a 15-minute meeting is worthwhile? I’d rather earn it than push.”","Calibrated ‘what’ question (Voss) puts the PA on your side. A fair answer gives you a script for the DM.",[["Gives requirement","close_propose"],["Won’t budge","rec_notin"]]],
+pa_book:["PA manages the diary","“That’s perfect, you’re exactly who I need. I’d like a 15–20 minute in-person slot with {pn}, and I’ll come to you. Would {d1} or {d2} be easier to fit in?”","Alternative-choice close plus treating the PA as the decision-maker on time (Cialdini: authority and consistency).",[["Picks time","close_place"],["“What’s it for?”","pa_regard"],["“Send an email”","rec_email"]]],
+pa_msg:["“I’ll take a message”","“Thanks, that’s kind. Rather than a message, which tends to get lost, when is {pn} best reached live? And may I have your name?”","Decline politely, ask for a time. A message alone has the lowest chance of success.",[["Gives time","end_callback"]]],
+
+dm_open:["Decision-maker: opener","A) Permission opener (Voss / Braun):\n“Hi {pn}, {me} from {co}. I know I’m calling out of the blue. Do you have 30 seconds for me to say why I called, and you can tell me to go away?”","Honesty and permission lower defences and invite a yes. Expect: ‘Go on’.",[["“Go on”","dm_pitch"],["“Who is this? What is it?”","dm_pitch"],["“Bad time”","dm_badtime"],["“Not interested”","obj_ni"],["“Send me info”","obj_email"],["“We already have a broker / insurer”","obj_have"],["“We’re already with OUTsurance”","obj_ours"],["“I’m not the right person”","inf_open"]],"B) Pattern interrupt (Josh Braun):\n“Hi {pn}, {me} here. This is a cold call. Want to hang up now or hear why I called?”\n\nC) Direct (Mike Weinberg, New Sales. Simplified.):\n“{pn}, {me} from {co}. We help business owners {out}, and I’d like to take a holistic look at your cover with you. Do you have a couple of minutes?”"],
+dm_pitch:["Pitch + ask for the meeting","“We help business owners {out}. Companies usually look at us when they’re dealing with {pain}. For example, {proof}. I’d like 15 minutes in person to take a holistic look at your business and show you what tailor-made cover could look like. Would {d1} or {d2} suit?”","Problem + proof + curiosity (Weinberg’s 30-second commercial; Konrath SNAP). Lead with their problem, then ask for the meeting in the same breath. No discovery call: speed to a booked time.",[["Picks a time","close_place"],["“Yes / tell me more”","close_propose"],["“How much?”","obj_price"],["“No issue / we’re covered”","dm_nopain"],["Neutral / silent","close_propose"]]],
+dm_discover:["Discover: 2 questions max","“Who looks after your business insurance at the moment, and when is it up for renewal?”\n\nThen: “Has the cover been reviewed since the business last changed: new stock, equipment, staff or premises? If something went wrong tomorrow, are you comfortable with what’s covered?”","SPIN (Rackham): Situation → Implication. Calibrated open questions (Voss) get them talking. Listen for pain, timing and who else is involved. Note the renewal date, current insurer/broker and key assets: that decides when to follow up and what to quote.",[["Shares pain / timeline","dm_label"],["“It’s fine, we’re happy”","dm_nopain"]]],
+dm_label:["Label what you heard","“It sounds like {pain} is a worry for you. Is that fair? It’s hard to judge that over the phone. I’d like to see it on-site and show you how it could work for you.”","Labelling (Voss) builds trust; ‘Is that fair?’ gets a ‘that’s right’. Then bridge straight to the meeting. Don’t pitch the whole thing by phone.",[["“That’s right”","close_propose"],["“Not exactly”","dm_discover"]],"If ‘not exactly’: “What am I missing?” and relabel."],
+dm_nopain:["“No issue / happy with what we have”","“Fair enough, and I appreciate that. Most people I speak to say the same. Business owners often find a gap once someone looks at the whole business, like {pain}. Would it be worth 15 minutes for a holistic look? If there’s nothing in it, you’ve lost a short coffee and I’ll buy.”","Poke the bear (Braun): gently challenge the status quo with an alternative. Low-risk ask.",[["Curious / agrees","close_propose"],["Firm no","dm_exit"]]],
+dm_exit:["Graceful exit (keep the door open)","“No problem at all, thanks for being direct. Would it be okay if I send a short note and check back in a couple of months?”","Voss ‘No-oriented question’ (‘Would it be okay…?’). It leaves goodwill and a second chance.",[["Agrees","end_nurture"]]],
+dm_badtime:["“Bad time”","“No problem. I’ll be quick: I’d rather book 15 minutes in person than keep you now. Would {d1} or {d2} work?”\n\nOr if they truly can’t talk: “When’s a good time? Would later today at 4 or tomorrow morning be easier?”","Don’t just agree to ‘call back’. Convert it into a booked time (Blount). Either/or choice.",[["Gives callback","end_callback"],["Says ‘go ahead’","dm_pitch"],["Picks meeting time","close_place"]]],
+
+inf_open:["Influencer / not the decision-maker","“Thanks {pn}, very helpful. Who else would be involved in decisions on the business insurance? I’d like to hear your view too. Would you be happy for me to meet you both so I don’t waste anyone’s time?”","Build a champion and multi-thread (Konrath; Challenger Sale). Never treat them as a gatekeeper, as they shape the decision.",[["Names the decision-maker","inf_dm"],["“I screen suppliers first”","inf_screen"],["“Can’t say / don’t know”","inf_unknown"]]],
+inf_dm:["Get the decision-maker introduced","“Thank you. What’s the best way to reach them? Would you introduce me with a couple of lines I can send? I can say you suggested it?”\n\nAlso ask: “Would you like to join the meeting?”","Referral + social proof (Cialdini). A warm intro from inside beats any cold call.",[["Agrees to intro / puts through","dm_open"],["Gives details only","end_callback"]]],
+inf_screen:["They screen first","“That’s great. What would you need to see before suggesting a meeting with the owner? I could come in for 15 minutes and walk you through it.”","Calibrated ‘what’ question (Voss). Gets the buying criteria and a meeting with them.",[["Gives criteria","close_propose"]]],
+inf_unknown:["Won’t say who decides","“No problem. Who would normally sign off something like this: finance, operations or the MD? I’d like to avoid sending it to the wrong person.”","Narrow the choice for them. Easier to answer than open questions.",[["Gets a role/name","inf_dm"],["Nothing","end_callback"]]],
+
+obj_ni:["“Not interested”","“That’s fair, you don’t know me yet. Most people say that before they’ve seen what we do. Can I ask what you’d change about your business insurance if you could change one thing?”","Acknowledge, then ask a question (Blount: ‘not interested’ is a reflex). Voss: mirror and ask ‘what’/‘how’.",[["Answers / softens","close_propose"],["Repeats no","obj_second"]]],
+obj_email:["“Send me an email / info”","“Happy to. So I send something relevant and not generic, what cover do you have now, and when does it renew? It’s easier to show than to read. Could we do 15 minutes on {d1} or {d2}?”","Voss: ‘How am I supposed to do that?’ style softly. Don’t end with ‘send info’. Reframe to a meeting (Blount; Konrath).",[["Softens / answers","close_propose"],["Insists on email","obj_second"]]],
+obj_have:["“We already have insurance / a broker”","“Good, I’d expect you to be covered. I’m not asking you to switch today. When was the last time someone looked at the whole business, not just the renewal? Is your cover built around how you operate today?”","Respect the status quo (Braun: ‘compliment the competitor’). Ask what’s imperfect; there’s usually a gap.",[["Names a gap / open","close_propose"],["“Nothing”","dm_nopain"]]],
+obj_ours:["“We’re already with OUTsurance”","“That’s great to hear, thank you. Is that your business cover, or personal and vehicle? Either way, I’d like to take a holistic look at the whole business and make sure the cover is built around how you operate today. Would {d1} or {d2} suit?”","Turn it into a cover review: businesses change, policies often don’t. Positive start (Cialdini: liking, existing commitment). Ask personal vs business to find the gap.",[["Personal / vehicle only","close_propose"],["Business cover too","close_propose"],["“Happy, no need”","obj_second"],["Has own consultant / advisor","end_callback"]],"If they have an OUTsurance consultant already: “Good, then they’re looking after you. Who is it? I’ll let them know I called so we don’t cross wires.” Then check internally who owns the client."],
+obj_broker:["“I have a broker”","“That’s good, a broker is valuable and I’m not here to replace anyone. A second opinion costs nothing: I’d take a holistic look at your business and your current cover, and show you what a tailor-made policy could look like. Would {d1} or {d2} suit?”","Don’t attack the incumbent. Frame it as a benchmark (Braun: compliment the competitor). Low-risk ask.",[["Agrees","close_propose"],["Refuses","obj_second"]]],
+obj_renewal:["“Not up for renewal / locked in”","“Understood. When does it renew? Let’s meet before then, so you have a comparison ready with no pressure to decide.”","Take the renewal date: it is your follow-up trigger. Voss: ask a ‘when’ question, then book ahead of it.",[["Gives date and agrees","close_propose"],["Gives date only","end_nurture"]]],
+obj_claims:["“Happy / worried about claims”","“That matters more than price. How has your claims experience been so far? I’d like to show you how we handle claims and what’s covered, so you can compare.”","Label the real concern (Voss), then use the meeting to show proof, not promise by phone.",[["Opens up","close_propose"],["Still no","obj_second"]]],
+obj_busy:["“I’m too busy”","“I hear you, and that’s why I’d only take 15 minutes. If it’s not valuable I’ll leave. Is {d1} or {d2} less hectic?”","Label the pain, shrink the ask, either/or time.",[["Picks time","close_place"],["Refuses","obj_second"]]],
+obj_price:["“How much? / what does it cost?”","“Fair question. We’re not the cheapest and we don’t claim to be. We look at the whole business and build cover around it, and that depends on what you own, do and how you’re set up, so I can’t price it honestly over the phone. Could we do 15 minutes on {d1} or {d2}?”","Be candid that you’re not the cheapest (Voss: accusation audit), then anchor on fit and move to the meeting. Price without context is meaningless (Gap Selling).",[["Agrees","close_propose"],["Presses for a number","obj_second"]]],
+obj_budget:["“No budget”","“Understood. We’re not asking you to commit anything now. A short meeting just shows you what’s possible for when budget opens. Would {d1} suit?”","Reduce risk, plant a seed. Voss: ‘Is it a bad idea to…?’",[["Agrees","close_propose"],["Refuses","dm_exit"]]],
+obj_who:["“Who are you / who’s {co}?”","“Fair question. {me} from {co}. We help business owners {out}. For example, {proof}.”","Credibility in one line (Weinberg). Then continue.",[["Continues","dm_pitch"]]],
+obj_second:["Second pushback: one more try, then exit","“Fair enough. Would it be ridiculous to ask for 10 minutes, just to put a face to the name? If it’s not relevant, you’ll never hear from me again.”","Blount: expect 2 pushbacks. Try a different angle once, then leave graciously. Voss: ‘Would it be ridiculous…?’",[["Agrees","close_propose"],["Still no","dm_exit"]]],
+
+close_propose:["CLOSE: propose the meeting","“I’m near you on {d1} and {d2}. Which suits you better? It’d only be 15–20 minutes.”","Alternative-choice close + low commitment + specificity (Hormozi/Blount). Present two specific times, not ‘when are you free?’",[["Picks a time","close_place"],["“Check my diary / not sure”","close_diary"],["“Can we do it by phone/video?”","close_remote"],["“Email me instead”","obj_email"],["“No meeting”","obj_second"]]],
+close_diary:["Needs to check diary","“No problem. Let’s pencil in a tentative hold and I’ll send an invite right now. You can move it if needed. Which day is less likely to change?”","Tentative holds reduce friction and use commitment bias (Cialdini).",[["Agrees to a hold","close_place"],["Won’t","end_callback"]]],
+close_place:["Place and who attends","“Great. Shall I come to your office, or is a coffee near you easier? Who else should join us?”","Offer their location (lowest friction). Inviting others builds the multi-thread.",[["They confirm place","close_confirm"]]],
+close_confirm:["Confirm & commit","“Let me read that back: {pn}, {d1} (or agreed time) at (place), 15–20 minutes. I’ll send the invite now. What’s the best email and mobile? Please have your current policy schedule handy, and I’ll ask how the business runs so I can build cover around it.”","Read-back and agenda increase commitment and cut no-shows (Cialdini). Ask for the best email and mobile number.",[["Done: meeting booked","end_booked"]]],
+close_remote:["Location restriction: video fallback","“Understood. Let’s do a 20-minute video call on {d1} or {d2}. I’ll send a link now. And next time I’m in your area I’d like to say hello in person.”","Only when travel isn’t possible. Keep the same close: specific time, invite, agenda.",[["Agrees","end_booked"],["Refuses","end_callback"]]],
+
+vm:["Voicemail (20 seconds)","“Hi {pn}, {me} from {co}. I help business owners {out}. I’ll try you again {d1}. My number is {ph}, that’s {ph}. Speak soon.”","Blount: short, give your number slowly twice, say when you’ll call again. Don’t beg for a return call.",[["Left. Log and schedule callback","end_callback"]]],
+
+end_booked:["✅ Meeting booked","“Thanks {pn}, I look forward to meeting you.”\n\nNow: send invite immediately, text confirm the day before, and log notes.","Confirm in writing within 5 minutes (Cialdini commitment).",[]],
+end_callback:["📞 Callback set","“Thanks for your help. I’ll call {d1}.”\n\nNow: diarise the exact call time and the helper’s name. Reference them next call.","Specific follow-up beats ‘I’ll try again sometime’.",[]],
+end_nurture:["🌱 Nurture","“Thanks for your time, I’ll send something short and check back.”\n\nNow: add a reminder for 6–8 weeks and note their reason for no.","Door left open respectfully.",[]]
+};
+const OBJ=[["Not interested","obj_ni"],["Send info","obj_email"],["Have broker/insurer","obj_have"],["Broker","obj_broker"],["Already OUTsurance","obj_ours"],["Not renewing","obj_renewal"],["Claims","obj_claims"],["Too busy","obj_busy"],["How much?","obj_price"],["No budget","obj_budget"],["Who are you?","obj_who"],["Book meeting","close_propose"]];
+let hist=["start"];
+const NN={pa_open:"“Good morning, {me} from {co}. Could you help me? Who looks after the company’s insurance, and are they available?”",rec_name:"“Brilliant, thank you. What’s your name? And could you spell theirs for me? Are they in today? I’d be grateful if you could put me through.”"};
+document.getElementById("pnq").oninput=e=>{V.pn=e.target.value.trim();render(1)};
+const cur=()=>hist[hist.length-1];
+function go(id,reset){if(reset)hist=[];hist.push(id);render()}
+function back(){if(hist.length>1){hist.pop();render()}}
+function render(ns){
+ const n=N[cur()];const m=document.getElementById("main");
+ const end=n[3].length==0;
+ let h=`<div class="card ${end?"end":""}"><div class="lbl">${esc(n[0])}</div><div class="lbl" style="margin-top:8px">Say</div><div class="say">${fill(NN[cur()]&&!V.pn?NN[cur()]:n[1])}</div>`;
+ if(n[4])h+=`<div class="alt">${fill(n[4])}</div>`;
+ h+=`<div class="why"><b>Technique:</b> ${esc(n[2])}</div></div>`;
+ if(n[3].length)h+=`<div class="lbl">They say…</div>`+n[3].map(o=>`<button class="btn" data-to="${o[1]}">${fill(o[0])}</button>`).join("");
+ else h+=`<button class="btn" data-to="start">Start next call</button>`;
+ m.innerHTML=h;
+ m.querySelectorAll(".btn").forEach(b=>b.onclick=()=>go(b.dataset.to,b.dataset.to=="start"&&end));
+ document.getElementById("crumbs").textContent=hist.slice(-4).map(i=>N[i][0]).join(" › ");
+ if(!ns)window.scrollTo(0,0);
+}
+const ob=document.getElementById("obar");
+OBJ.forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.textContent=l;b.onclick=()=>go(t);ob.appendChild(b)});
+render();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+</script></body></html>

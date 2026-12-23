@@ -39,6 +39,15 @@ textarea{min-height:70px}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
 .bar .in{max-width:720px;margin:0 auto}.bar .row{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.chip{white-space:nowrap}
 .end{border-left:4px solid var(--ac)}
+.tabs{display:flex;gap:8px;margin-bottom:10px}.tab{flex:1;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:inherit;font-weight:600;cursor:pointer}.tab.on{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+.pri{background:var(--ac);color:var(--bg);border-color:var(--ac);text-align:center;font-weight:600}
+.toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:9;font-size:14px;max-width:90vw}
+.g select{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;font-size:16px}
+.sts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.stat{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px;text-align:center}.stat b{display:block;font-size:20px}.stat span{font-size:11px;color:var(--mut)}
+.sr{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:inherit;font-size:16px;margin-bottom:8px}
+.ent{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-top:8px}.eh{display:flex;justify-content:space-between;gap:8px;align-items:center;cursor:pointer}.mut{font-size:13px;color:var(--mut);margin-top:2px}
+.pill{font-size:12px;border:1px solid var(--bd);border-radius:999px;padding:2px 9px;white-space:nowrap}.p0{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+.hint{font-size:13px;color:var(--mut);margin:8px 0}.del{color:#c0392b}
 </style></head><body><div class="w">
 <h1>Cold Call Prompter</h1>
 <div class="crumbs"><b>Goal:</b> a confirmed day, time and place. Ask for the meeting in the first 30 seconds.</div>
@@ -131,10 +140,69 @@ function render(ns){
  m.innerHTML=h;
  m.querySelectorAll(".btn").forEach(b=>b.onclick=()=>go(b.dataset.to,b.dataset.to=="start"&&end));
  document.getElementById("crumbs").textContent=hist.slice(-4).map(i=>N[i][0]).join(" › ");
- if(!ns)window.scrollTo(0,0);
+ if(!ns)window.scrollTo(0,0);if(window.afterRender)afterRender();
 }
 const ob=document.getElementById("obar");
 OBJ.forEach(([l,t])=>{const b=document.createElement("button");b.className="chip";b.textContent=l;b.onclick=()=>go(t);ob.appendChild(b)});
 render();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+</script>
+<script>
+(function(){
+const LK="ccp.log.v1",SK="ccp.set.v1";
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+let log=ls.get(LK,[]),filter="All",q="",open=null,manual=false,lastSig="",view="c";
+const W=document.querySelector(".w"),bar=document.querySelector(".bar"),$=s=>document.querySelector(s);
+const ea=s=>esc(String(s||"")).replace(/"/g,"&quot;");
+const OUT=["Meeting booked","Callback set","Nurture / follow up later","Left voicemail","No answer","Not interested","Other"];
+const WHO=["Receptionist","PA / assistant","Decision-maker","Other staff","Voicemail","Not sure"];
+const FIL=[["All",null],["Meetings","Meeting booked"],["Callbacks","Callback set"],["Nurture","Nurture / follow up later"],["Voicemail","Left voicemail"],["No answer","No answer"],["Not interested","Not interested"]];
+const opt=(a,v)=>a.map(x=>`<option${x==v?" selected":""}>${esc(x)}</option>`).join("");
+function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+/* saved details */
+const st=ls.get(SK,{});
+Object.keys(st).forEach(k=>{if(k!="pn"){V[k]=st[k];const i=document.querySelector('#fields input[data-k="'+k+'"]');if(i)i.value=st[k]}});
+document.getElementById("fields").addEventListener("input",()=>{const o={};F.forEach(f=>{if(f[0]!="pn"&&V[f[0]])o[f[0]]=V[f[0]]});ls.set(SK,o)});
+/* tabs + views */
+const h1=W.querySelector("h1"),tabs=document.createElement("div");tabs.className="tabs";
+tabs.innerHTML='<button class="tab on" data-v="c">Call</button><button class="tab" data-v="l" id="tl">Log</button>';h1.after(tabs);
+const lf=document.createElement("div");lf.className="card";lf.id="logform";lf.style.display="none";lf.dataset.show="0";
+$("#notes").closest(".card").before(lf);
+const lv=document.createElement("div");lv.id="logview";lv.style.display="none";W.appendChild(lv);
+const cv=[...W.children].filter(e=>e!==h1&&e!==tabs&&e!==lv&&e!==lf);
+const tl=$("#tl");
+lf.innerHTML='<div class="lbl">Log this call</div><div class="g" style="grid-template-columns:1fr"><div><label>Business</label><input id="lf_biz" placeholder="Business name"></div></div><div class="g"><div><label>Contact</label><input id="lf_contact"></div><div><label>Phone</label><input id="lf_phone" type="tel"></div><div><label>Who answered</label><select id="lf_who">'+opt(WHO)+'</select></div><div><label>Outcome</label><select id="lf_out">'+opt(OUT)+'</select></div></div><div class="g" style="grid-template-columns:1fr"><div><label>Meeting or callback (day, time, place)</label><input id="lf_when" placeholder="e.g. Thu 10:00, their office"></div></div><p class="hint">Your call notes below are saved with this entry.</p><button class="btn pri" id="lf_save">Save to call log</button><button class="btn" id="lf_skip">Skip logging</button>';
+const v=id=>document.getElementById(id).value.trim();
+const PERS={rec_open:"Receptionist",pa_open:"PA / assistant",dm_open:"Decision-maker",inf_open:"Other staff",vm:"Voicemail"};
+const EOUT={end_booked:"Meeting booked",end_callback:"Callback set",end_nurture:"Nurture / follow up later"};
+function who(){for(const h of hist){if(PERS[h])return PERS[h]}return "Not sure"}
+function prefill(){document.getElementById("lf_contact").value=V.pn||"";document.getElementById("lf_who").value=who();let o=EOUT[cur()]||"Other";if(o=="Callback set"&&hist.includes("vm"))o="Left voicemail";document.getElementById("lf_out").value=o}
+function upd(){lf.style.display=(view=="c"&&(lf.dataset.show=="1"||manual))?"":"none"}
+window.afterRender=function(){const sig=hist.join(">"),end=N[cur()]&&N[cur()][3].length==0;if(sig!=lastSig){lastSig=sig;if(end){prefill();manual=false;lf.dataset.show="1"}else if(!manual){lf.dataset.show="0"}}upd()};
+const lb=document.createElement("button");lb.textContent="＋ Log call";lb.onclick=()=>{prefill();manual=true;upd();lf.scrollIntoView({behavior:"smooth",block:"center"})};$(".tool").appendChild(lb);
+function done(){manual=false;lf.dataset.show="0";["lf_biz","lf_phone","lf_when"].forEach(i=>document.getElementById(i).value="");$("#notes").value="";V.pn="";document.getElementById("pnq").value="";go("start",true)}
+document.getElementById("lf_skip").onclick=done;
+document.getElementById("lf_save").onclick=()=>{const r={id:Date.now(),t:new Date().toISOString(),biz:v("lf_biz"),contact:v("lf_contact"),phone:v("lf_phone"),who:v("lf_who"),out:v("lf_out"),when:v("lf_when"),notes:$("#notes").value.trim(),path:hist.map(i=>N[i]?N[i][0]:i).join(" › ")};log.unshift(r);if(!ls.set(LK,log)){log.shift();toast("Couldn’t save: storage is full or blocked");return}done();stat();toast("Saved to call log")};
+/* log view */
+lv.innerHTML='<div id="lst" class="sts"></div><input id="lq" class="sr" placeholder="Search business, contact or notes"><div class="row" id="lch"></div><div class="tool" style="margin-top:10px"><button id="cc">Copy CSV</button><button id="dc">Download CSV</button></div><div id="ll"></div>';
+document.getElementById("lch").innerHTML=FIL.map(([l],i)=>`<button class="chip${i?"":" on"}" data-i="${i}">${l}</button>`).join("");
+function stat(){const td=new Date().toDateString(),t=log.filter(r=>new Date(r.t).toDateString()==td),M=a=>a.filter(r=>r.out=="Meeting booked").length;
+document.getElementById("lst").innerHTML=[[t.length,"Calls today"],[M(t),"Meetings today"],[log.length,"All calls"],[log.length?Math.round(M(log)/log.length*100)+"%":"–","Meetings / calls"]].map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("");tl.textContent="Log ("+log.length+")"}
+function dstr(t){const d=new Date(t);return d.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" "+d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+function ent(r){const o=open==r.id;let h=`<div class="ent" data-id="${r.id}"><div class="eh"><b>${esc(r.biz||"(no business name)")}</b><span class="pill p${OUT.indexOf(r.out)}">${esc(r.out)}</span></div><div class="mut">${esc(dstr(r.t))}${r.contact?" · "+esc(r.contact):""}${r.who?" · "+esc(r.who):""}${r.when?" · "+esc(r.when):""}</div>`;
+if(o)h+=`<div class="g"><div><label>Business</label><input data-f="biz" value="${ea(r.biz)}"></div><div><label>Contact</label><input data-f="contact" value="${ea(r.contact)}"></div><div><label>Phone</label><input data-f="phone" type="tel" value="${ea(r.phone)}"></div><div><label>Outcome</label><select data-f="out">${opt(OUT,r.out)}</select></div></div><div class="g" style="grid-template-columns:1fr"><div><label>Meeting or callback</label><input data-f="when" value="${ea(r.when)}"></div><div><label>Notes</label><textarea data-f="notes">${esc(r.notes||"")}</textarea></div></div><p class="hint">Route: ${esc(r.path||"")}</p><button class="btn del" data-del="${r.id}">Delete this call</button>`;
+return h+"</div>"}
+function ll(){const f=FIL.find(x=>x[0]==filter)[1],s=q.toLowerCase(),rows=log.filter(r=>(!f||r.out==f)&&(!s||[r.biz,r.contact,r.notes,r.who,r.out,r.when,r.phone].join(" ").toLowerCase().includes(s)));document.getElementById("ll").innerHTML=rows.length?rows.map(ent).join(""):'<p class="hint">No calls to show yet. Finish a call and tap Save to call log.</p>'}
+lv.addEventListener("click",e=>{const c=e.target.closest(".chip");if(c){filter=FIL[+c.dataset.i][0];lv.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===c));ll();return}
+const eh=e.target.closest(".eh");if(eh){const id=+eh.parentNode.dataset.id;open=open==id?null:id;ll();return}
+const d=e.target.closest("[data-del]");if(d&&confirm("Delete this call from the log?")){log=log.filter(r=>r.id!=+d.dataset.del);ls.set(LK,log);open=null;ll();stat()}});
+lv.addEventListener("input",e=>{if(e.target.id=="lq"){q=e.target.value.trim();ll();return}const f=e.target.dataset.f;if(!f)return;const r=log.find(x=>x.id==+e.target.closest(".ent").dataset.id);if(r){r[f]=e.target.value;ls.set(LK,log)}});
+lv.addEventListener("change",e=>{if(e.target.dataset.f=="out"){stat();ll()}});
+function csv(){const Q=s=>'"'+String(s||"").replace(/"/g,'""')+'"';return "\ufeff"+[["Date","Time","Business","Contact","Phone","Who answered","Outcome","Meeting or callback","Notes","Route"].map(Q).join(",")].concat(log.map(r=>{const d=new Date(r.t);return [d.toLocaleDateString(),d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),r.biz,r.contact,r.phone,r.who,r.out,r.when,r.notes,r.path].map(Q).join(",")})).join("\r\n")}
+document.getElementById("cc").onclick=()=>{if(!log.length){toast("Nothing to copy yet");return}(navigator.clipboard?navigator.clipboard.writeText(csv()):Promise.reject()).then(()=>toast("Copied. Paste into Excel or Notes")).catch(()=>toast("Couldn’t copy. Try Download CSV"))};
+document.getElementById("dc").onclick=()=>{if(!log.length){toast("Nothing to download yet");return}const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv()],{type:"text/csv"}));a.download="call-log.csv";document.body.appendChild(a);a.click();a.remove()};
+function setView(x){view=x;tabs.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v==x));cv.forEach(e=>e.style.display=x=="c"?"":"none");bar.style.display=x=="c"?"":"none";lv.style.display=x=="l"?"":"none";if(x=="l"){stat();ll()}upd();window.scrollTo(0,0)}
+tabs.addEventListener("click",e=>{const b=e.target.closest(".tab");if(b)setView(b.dataset.v)});
+stat();render(1);
+})();
 </script></body></html>
